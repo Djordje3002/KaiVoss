@@ -12,6 +12,20 @@ function smooth(a, b, v) {
   const k = range(a, b, v);
   return k * k * (3 - 2 * k);
 }
+// The laptop gets a longer track. Keep the other chapters at their original beats.
+const laptopLength = 2.52;
+const extra = laptopLength - 1.6;
+const storyAt = (y) => y - extra * range(0.95, 0.95 + laptopLength, y);
+const scrollAt = (beat) => beat + extra * range(0.95, 2.55, beat);
+function laptopPose(beat, reduced) {
+  if (reduced) return { open: 1, zoom: 1 };
+  return { open: smooth(1, 1.97, beat), zoom: smooth(2.025, 2.55, beat) };
+}
+// Short ramps leave most of the automatic shot at constant speed.
+function travel(t, ramp = 0.14) {
+  if (t > 0.5) return 1 - travel(1 - t, ramp);
+  return (t < ramp ? (t * t) / (2 * ramp) : t - ramp / 2) / (1 - ramp);
+}
 const el = Object.fromEntries(
   [
     ".intro",
@@ -74,39 +88,109 @@ function resize() {
   H = innerHeight;
   phone = W / H <= 1.1;
   root.style.setProperty("--unit", H + "px");
+  root.style.setProperty("--laptop", laptopLength * H + "px");
   graphics?.resize(W, H, phone);
   trail.width = W;
   trail.height = H;
   path.length = 0;
 }
 resize();
-let p = scrollY / H;
+let p = storyAt(scrollY / H),
+  follow = p,
+  ride = null;
+const states = new WeakMap();
 const scene = (node, on, enabled = on) => {
+  const state = on ? (enabled ? 2 : 1) : 0;
+  if (states.get(node) === state) return;
+  states.set(node, state);
   node.classList.toggle("active", on);
   node.classList.toggle("interact", enabled);
   node.style.visibility = on ? "visible" : "hidden";
   node.inert = !enabled;
 };
-function jump(dest, instant = false) {
-  window.scrollTo({
-    top: dest * H,
-    behavior: reduce || instant ? "instant" : "smooth",
-  });
+function cancelRide() {
+  ride = null;
+  follow = p;
+}
+for (const name of ["wheel", "touchstart", "pointerdown"]) {
+  addEventListener(name, () => { if (ride) cancelRide(); }, { passive: true });
+}
+addEventListener("keydown", (e) => {
+  const keys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Escape", "Tab"];
+  if (ride && keys.includes(e.key)) cancelRide();
+});
+function jump(dest, replay = false) {
+  const to = scrollAt(dest);
+  const from = replay && p > 0.95 ? 0.95 : scrollAt(p);
+  const distance = Math.abs(to - from);
+  if (reduce || distance < 0.002) {
+    cancelRide();
+    window.scrollTo({ top: to * H, behavior: "instant" });
+    return;
+  }
+  const tour = dest === 2.55 && from < scrollAt(2.1);
+  const duration = tour
+    ? Math.max(1250, distance * 1250)
+    : Math.min(1850, 580 + distance * 360);
+  ride = { from, to, tour, duration, started: performance.now() };
+}
+// Snap subpixel anchor rounding so the gallery always lands on the shared plane.
+function readScroll() {
+  const value = storyAt(scrollY / H);
+  if (Math.abs(value - 2.55) < 0.75 / H) return 2.55;
+  return Math.abs(value - 7.65) < 1 / H ? 7.65 : value;
+}
+function advance(now, dt) {
+  if (ride) {
+    const { from, to, started, duration, tour } = ride;
+    const u = clamp((now - started) / duration);
+    const y = mix(from, to, tour ? travel(u) : smooth(0, 1, u));
+    window.scrollTo({ top: y * H, behavior: "instant" });
+    if (u >= 1) ride = null;
+    follow = storyAt(y);
+    return follow;
+  }
+  const target = readScroll();
+  if (reduce || (Math.abs(p - target) < 0.00025 && Math.abs(follow - target) < 0.00025)) {
+    follow = target;
+    return target;
+  }
+  // Analytic two-stage filter to soften wheel steps at any refresh rate.
+  // Drop stored momentum on a direction change so the lid follows reversals.
+  follow = Math.max(Math.min(p, target), Math.min(Math.max(p, target), follow));
+  const tau = p > 0.52 && p < 2.57 ? 88 : 55;
+  const decay = Math.exp(-dt / tau);
+  const next = target + (p - target + ((follow - target) * dt) / tau) * decay;
+  follow = mix(target, follow, decay);
+
+  // Keep the opening legible on a hard wheel step or trackpad flick. Pass
+  // long jumps across the whole site straight through the ordinary filter.
+  if (p > 0.72 && p < 2.78 && target > 0.1 && target < 3.45) {
+    const speed = mix(1.65, 0.99, smooth(1.72, 2.05, p));
+    const step = (speed * dt) / 1000;
+    if (Math.abs(next - p) > step) {
+      const limited = p + Math.sign(next - p) * step;
+      follow = limited + Math.sign(next - p) * speed * (tau / 1000);
+      return limited;
+    }
+  }
+  return next;
 }
 function navigate(name) {
   const positions = {
     home: 0,
-    laptop: 0.97,
+    laptop: 2.55,
     work: 2.55,
     about: 5.37,
     contact: 7.65,
   };
   if (name in positions) {
-    jump(positions[name]);
-    history.replaceState(null, "", "#" + name);
+    jump(positions[name], name === "laptop");
+    history.replaceState(null, "", "#" + (name === "laptop" ? "work" : name));
   }
 }
 function dialogOpen(d) {
+  cancelRide();
   paused = true;
   root.style.overflow = "hidden";
   d.showModal();
@@ -138,7 +222,10 @@ $(".menu").onclick = (e) => {
   dialogOpen(el.nav);
 };
 $(".bio").onclick = () => dialogOpen(el.bio);
+let redraw = true;
 function motion(v) {
+  cancelRide();
+  redraw = true;
   reduce = v;
   root.classList.toggle("reduced", v);
   $(".motion").textContent = v ? "Enable motion" : "Reduce motion";
@@ -150,6 +237,7 @@ media.addEventListener("change", (e) => motion(e.matches));
 $(".motion").onclick = () => motion(!reduce);
 el.scan.onclick = () => {
   scan = !scan;
+  if (!reduce) pulse(0, phone ? 0.25 : 0.06);
   el.scan.setAttribute("aria-pressed", scan);
   $(".scan span").textContent = scan ? "Exit scan" : "Scan portrait";
 };
@@ -230,7 +318,7 @@ window.addEventListener("keydown", (e) => {
   if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
   const dir = e.key === "ArrowRight" ? 1 : -1;
   if (el.case.open) openCase((showing + dir + 3) % 3);
-  else if (!paused && p > 2.33 && p < 4.83) next(dir);
+  else if (!paused && p > 2.48 && p < 4.83) next(dir);
 });
 let panelCanvases = all(".panel").map((node) => {
   const canvas = surface(1440, 900);
@@ -283,48 +371,128 @@ el.toggle.onclick = () => {
   el.toggle.setAttribute("aria-pressed", altered);
 };
 $(".next-case").onclick = () => openCase((showing + 1) % 3);
+let wakeX = 0, wakeY = 0, press = 0, held = false;
+let pulseX = 0, pulseY = 0, pulseTime = -1e4;
+const pulse = (x, y) => {
+  pulseX = x;
+  pulseY = y;
+  pulseTime = performance.now();
+};
 function pointer(e) {
+  if (paused || reduce || !e.isPrimary) return;
+  const now = performance.now();
   mx = (e.clientX / W) * 2 - 1;
   my = 1 - (e.clientY / H) * 2;
-  lastTouch = performance.now();
+  if (now - lastTouch > 1650 || (e.type === "pointerdown" && e.pointerType === "touch")) {
+    px = wakeX = mx;
+    py = wakeY = my;
+    path.length = 0;
+  }
+  lastTouch = now;
 }
 addEventListener("pointermove", pointer, { passive: true });
-addEventListener("pointerdown", pointer, { passive: true });
-// Draw a velocity-dependent ribbon from a short pointer history. No captured pointer, native scrolling stays intact.
-function ribbon(t, dt) {
-  ctx.clearRect(0, 0, W, H);
+addEventListener("pointerdown", (e) => {
+  pointer(e);
+  if (paused || reduce || !e.isPrimary || e.button !== 0 || p > 0.35 ||
+      e.target.closest?.("button,a,dialog")) return;
+  held = true;
+  pulse(mx, my);
+}, { passive: true });
+for (const name of ["pointerup", "pointercancel", "blur"])
+  addEventListener(name, () => { held = false; });
+
+// Draw a tapered bundle around the recent pointer path. Keep the width
+// proportional to velocity in pixels per second, independent of refresh rate.
+let ink = false;
+function ribbon(t) {
+  if (ink) ctx.clearRect(0, 0, W, H);
+  ink = false;
   if (reduce || paused || (p > 0.45 && p < 7.17)) {
     path.length = 0;
     return;
   }
   const hot = p > 6;
-  if (t - lastTouch < 460)
-    path.unshift({ x: ((px + 1) * W) / 2, y: ((1 - py) * H) / 2, t });
-  while (path.length && t - path.at(-1).t > 490) path.pop();
-  if (path.length < 3) return;
+  const lifetime = hot ? 510 : 680;
+  const size = phone ? Math.min(H * 0.81, W * 1.35) : Math.min(H * 0.94, W * 0.69);
+  const x = ((px + 1) * W) / 2, y = ((1 - py) * H) / 2;
   ctx.globalCompositeOperation = "lighter";
-  for (let strand = 0; strand < 23; strand++) {
-    let k = strand / 22;
-    ctx.beginPath();
-    for (let j = 1; j < path.length; j++) {
-      const a = path[j],
-        b = path[j - 1],
-        f = (t - a.t) / 490,
-        dx = b.x - a.x,
-        dy = b.y - a.y;
-      const s =
-        Math.sin(f * Math.PI) *
-        Math.sin(k * 5.9 + f * 8 - t * 0.004) *
-        Math.min(1.7, 27 / (Math.hypot(dx, dy) + 1)) *
-        (hot ? 2 : 1);
-      ctx.lineTo(a.x - dy * s, a.y + dx * s);
+  if (t - lastTouch < 275 && (!path.length || t - path[0].t >= 7))
+    path.unshift({ x, y, t });
+  while (path.length && t - path.at(-1).t > lifetime) path.pop();
+
+  // Short, offset arcs pick up the two colours in the cloud, including
+  // where the pointer has pulled the points beyond the original silhouette.
+  const orbit = power * (1 - smooth(0.14, 0.4, p)) *
+    (1 - smooth(0.25, 0.48, Math.abs(x - W / 2) / size));
+  if (orbit > 0.02) {
+    ink = true;
+    const vx = (px - wakeX) * W / 2, vy = (wakeY - py) * H / 2;
+    const radius = size * (0.073 - press * 0.021);
+    const stretch = Math.min(radius, Math.hypot(vx, vy) * 0.32);
+    ctx.save();
+    ctx.translate(x - vx * 0.16, y - vy * 0.16);
+    ctx.rotate(Math.atan2(vy, vx));
+    ctx.globalAlpha = orbit * (0.4 + 0.6 * Math.max(press, stretch / radius));
+    for (let i = 0; i < 9; i++) {
+      const phase = t * 0.002 + i * 2.4;
+      const k = 0.83 + 0.04 * i;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, (radius + stretch) * k, radius * k, 0, phase, phase + 1.9);
+      ctx.strokeStyle = i % 4 ? "rgba(111,225,255,.56)" : "rgba(255,181,100,.55)";
+      ctx.lineWidth = i === 5 ? 1.7 : 0.75;
+      ctx.stroke();
     }
-    ctx.strokeStyle = hot
-      ? "rgba(255," + Math.round(35 + 90 * k) + ",12,.34)"
-      : "rgba(42," + Math.round(110 + 125 * k) + ",255,.25)";
-    ctx.lineWidth = strand % 6 === 0 ? 1.55 : 0.7;
+    ctx.restore();
+  }
+  const age = (t - pulseTime) / 1000;
+  if (!hot && age >= 0 && age < 1.1) {
+    ink = true;
+    ctx.beginPath();
+    ctx.arc((pulseX + 1) * W / 2, (1 - pulseY) * H / 2, size * age * 0.63, 0, 2 * Math.PI);
+    ctx.strokeStyle = "rgba(95,229,255," + 0.45 * (1 - smooth(0, 1.1, age)) + ")";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
   }
+  if (path.length < 3) return;
+  let length = 0;
+  for (let j = 0; j < path.length; j++) {
+    const a = path[j], b = path[Math.max(0, j - 2)], c = path[Math.min(path.length - 1, j + 2)];
+    const dx = b.x - c.x, dy = b.y - c.y;
+    const d = Math.hypot(dx, dy);
+    length += d;
+    a.f = (t - a.t) / lifetime;
+    const speed = d / Math.max(1, b.t - c.t);
+    const width = Math.min(50, size * 0.065) * Math.sin(a.f * Math.PI) *
+      smooth(0, 0.84, speed) / Math.max(d, 0.01);
+    a.nx = -dy * width;
+    a.ny = dx * width;
+  }
+  if (length < 4) return;
+  ink = true;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.globalAlpha = (1 - smooth(0, 0.9, path[0].f)) * smooth(4, 135, length);
+  for (let strand = 0; strand < 19; strand++) {
+    const k = strand / 18;
+    ctx.beginPath();
+    let lastX, lastY;
+    for (const a of path) {
+      const twist = Math.sin(k * 6.28 + a.f * 8.3 - t * 0.003) * (0.48 + k * 0.61);
+      const x = a.x + a.nx * twist;
+      const y = a.y + a.ny * twist;
+      if (lastX === undefined) ctx.moveTo(x, y);
+      else ctx.quadraticCurveTo(lastX, lastY, (lastX + x) / 2, (lastY + y) / 2);
+      lastX = x;
+      lastY = y;
+    }
+    ctx.strokeStyle = hot
+      ? "rgba(255," + Math.round(35 + 90 * k) + ",12,.31)"
+      : strand % 6 === 2 ? "rgba(255,165,81,.46)"
+      : "rgba(48," + Math.round(110 + 135 * k) + ",255,.37)";
+    ctx.lineWidth = strand % 6 === 0 ? 1.6 : 0.8;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 function fallback() {
   if (graphics) return;
@@ -332,9 +500,10 @@ function fallback() {
   img.style.filter = scan ? "grayscale(1) contrast(1.8)" : "none";
   el.device.style.opacity = smooth(0.4, 0.93, p) * (1 - smooth(4.69, 4.98, p));
   if (!posters.length || p < 0.36 || p > 4.98) return;
-  const angle = reduce ? 0 : 128 * (1 - smooth(0.99, 2.35, p));
+  const { open, zoom } = laptopPose(p, reduce);
+  const angle = 128 * (1 - open);
   el.device.style.transform =
-    "translate(-50%,-50%) rotateX(" + angle * 0.48 + "deg)";
+    "translate(-50%,-50%) scale(" + mix(0.76, 1, zoom) + ") rotateX(" + angle * 0.48 + "deg)";
   device.style.transform = "rotateX(" + -angle + "deg)";
   if (+device.dataset.i !== active || !device.dataset.i) {
     device.dataset.i = active;
@@ -346,41 +515,9 @@ const prog = el.progress,
   boot = el.boot,
   stage = el.stage;
 let last = performance.now(),
-  lastDraw = 0,
+  lastDraw = -1,
   lastSim = 0;
-function tick(now) {
-  requestAnimationFrame(tick);
-  if (el.case.open && now - lastSim > 32) {
-    lastSim = now;
-    monitor(
-      panelCanvases[1].getContext("2d"),
-      showing,
-      reduce ? 1 : (now - simStart) / 1000,
-      altered,
-    );
-  }
-  if (paused || document.hidden) return;
-  // Skip DOM and GPU work when a static chapter has settled.
-  if (
-    lastDraw === p &&
-    p === scrollY / H &&
-    now - startTime > 1600 &&
-    Math.abs(mode - scan) < 0.001 &&
-    Math.abs(hover - over) < 0.001 &&
-    now - lastTouch > 1800 &&
-    (reduce || (p >= 2.55 && p < 4.86) || p >= 7.65)
-  )
-    return;
-  const dt = Math.min(75, now - last);
-  last = now;
-  const a = 1 - Math.exp(-dt / 79),
-    dest = scrollY / H;
-  p = reduce || Math.abs(p - dest) < 0.00025 ? dest : mix(p, dest, a);
-  px = mix(px, mx, a);
-  py = mix(py, my, a);
-  hover = mix(hover, +over, a);
-  mode = mix(mode, +scan, a);
-  power = mix(power, now - lastTouch < 1250 ? 1 : 0, a * 0.75);
+function updateScene() {
   const fade = smooth(0.19, 0.79, p),
     end = smooth(7.08, 7.65, p),
     paper = p > 0.48 && p < 4.97;
@@ -403,8 +540,8 @@ function tick(now) {
         ")";
   prog.style.transform = "scaleX(" + clamp(p / 7.65) + ")";
   scene(el.intro, p < 0.61, p < 0.33);
-  scene(boot, p > 0.62 && p < 2.4, false);
-  scene(el.projects, p > 2.13 && p < 4.92, p > 2.32 && p < 4.79);
+  scene(boot, p > 0.62 && p < 2.3, false);
+  scene(el.projects, p > 2.26 && p < 4.92, p > 2.46 && p < 4.79);
   scene(el.profile, p > 4.94 && p < 7.34, p > 5.07 && p < 7.29);
   scene(el.finale, p > 7.21, p > 7.36);
   if (p < 0.62) {
@@ -414,15 +551,15 @@ function tick(now) {
       : "scale(" + (1 + p * 0.38) + ") translateY(" + -p * 14 + "%)";
   }
   if (p > 0.59 && p < 2.45) {
-    boot.style.opacity = smooth(0.61, 0.95, p) * (1 - smooth(2.05, 2.4, p));
-    el.angle.textContent =
-      Math.round(98 * (reduce ? 1 : smooth(1.02, 2.14, p))) + "°";
+    boot.style.opacity = smooth(0.61, 0.95, p) * (1 - smooth(2.05, 2.29, p));
+    const angle = Math.round(98 * laptopPose(p, reduce).open) + "°";
+    if (el.angle.textContent !== angle) el.angle.textContent = angle;
   }
   if (p > 2.12 && p < 4.97) {
     const n = Math.min(2, Math.max(0, Math.round(p - 2.55)));
     if (n !== active) projectIndex(n);
     el.projects.style.opacity =
-      smooth(2.13, 2.52, p) * (1 - smooth(4.65, 4.88, p));
+      smooth(2.26, 2.54, p) * (1 - smooth(4.65, 4.88, p));
   }
   if (p > 4.94 && p < 7.34) {
     const split = smooth(5.94, 6.36, p);
@@ -455,30 +592,84 @@ function tick(now) {
     el.finale.style.opacity = smooth(7.21, 7.59, p);
     el.finale.style.translate = reduce ? "none" : "0 " + (1 - end) * 20 + "%";
   }
-  const arrival = smooth(0, 1310, now - startTime);
+}
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (el.case.open && now - lastSim > 32) {
+    lastSim = now;
+    monitor(
+      panelCanvases[1].getContext("2d"),
+      showing,
+      reduce ? 1 : (now - simStart) / 1000,
+      altered,
+    );
+  }
+  if (paused || document.hidden) return;
+  const dt = Math.max(0, Math.min(48, now - last));
+  last = now;
+  if (
+    !ride && !redraw &&
+    lastDraw === p &&
+    p === readScroll() &&
+    now - startTime > 1700 &&
+    Math.abs(mode - scan) < 0.001 &&
+    Math.abs(hover - +(over && p >= 2.55 && !reduce)) < 0.001 &&
+    now - lastTouch > 1800 &&
+    (reduce || (p >= 2.55 && p < 4.86) || p >= 7.65)
+  ) return;
+
+  p = advance(now, dt);
+  const tracking = held || now - lastTouch < 1250;
+  const a = 1 - Math.exp(-dt / (tracking ? 54 : 235));
+  const lag = 1 - Math.exp(-dt / 132);
+  px = mix(px, tracking ? mx : 0, a);
+  py = mix(py, tracking ? my : 0, a);
+  wakeX = mix(wakeX, px, lag);
+  wakeY = mix(wakeY, py, lag);
+  const dx = px - wakeX, dy = py - wakeY;
+  const span = Math.hypot(dx * W, dy * H);
+  const limit = Math.min(W, H) * 0.53;
+  if (span > limit) {
+    wakeX = px - (dx * limit) / span;
+    wakeY = py - (dy * limit) / span;
+  }
+  const ease = 1 - Math.exp(-dt / 110);
+  press = mix(press, +held, ease);
+  hover = mix(hover, +(over && p >= 2.55 && !reduce), ease);
+  mode = mix(mode, +scan, ease);
+  power = mix(power, +tracking, ease);
+  if (lastDraw !== p || redraw || p > 7) updateScene();
+  const arrival = smooth(0, 1580, now - startTime);
   if (
     graphics &&
     ((!reduce && (p < 2.55 || (p >= 4.86 && p < 7.65))) ||
-      lastDraw !== p ||
+      redraw || lastDraw !== p ||
       Math.abs(mode - scan) > 0.001 ||
-      Math.abs(hover - over) > 0.001 ||
-      now - startTime < 1450)
+      Math.abs(hover - +(over && p >= 2.55 && !reduce)) > 0.001 ||
+      now - startTime < 1610)
   ) {
     graphics.render({
       p,
       px,
       py,
       power,
+      wakeX,
+      wakeY,
+      press,
+      pulseX,
+      pulseY,
+      age: Math.max(0, (now - pulseTime) / 1000),
       scan: mode,
       time: now / 1000,
       arrival,
       reduce,
       hover,
     });
-    lastDraw = p;
   }
+  lastDraw = p;
+  redraw = false;
   fallback();
-  ribbon(now, dt);
+  ribbon(now);
 }
 addEventListener("resize", () => {
   resize();

@@ -14,8 +14,8 @@ This is a portfolio for a fictional systems engineer in Belgrade. Follow the lid
 
 ## The sequence
 
-1. **Portrait.** Move across the portrait to scatter individual points and bend the grid. Select _Scan portrait_ to switch to a cyan scan.
-2. **Laptop.** Scroll down to open the display, or reverse direction to close it. The lid, keyboard, trackpad, camera, bezel and shadow are generated in the browser.
+1. **Portrait.** Move across Kai’s face to draw out blue and amber strands. Press and hold to pull the points toward you, or tap to send a ripple through the portrait and grid. Select _Scan portrait_ for a cyan scan.
+2. **Laptop.** Scroll to lift the lid, pause on the open laptop, then move through its display into Relay. Scroll back to close it. Choose _Scroll to open_ or _Menu → Replay laptop_ to play the sequence automatically. Wheel, touch, or press Escape to take control.
 3. **Selected work.** The display becomes a curved gallery. Select a cover to enter a three-panel exhibition with an interactive simulation.
 4. **About.** The camera rolls down an aisle of server racks. Open the profile to read Kai’s backstory and career timeline.
 5. **Contact.** Move the pointer to draw a trail of light over a neon alley. Copy the fictional address or return to the opening.
@@ -63,9 +63,9 @@ Visit [localhost on port 8080](http://127.0.0.1:8080). Use HTTP so the browser c
 | [main.js](main.js)         | Scroll interpolation, pointer ribbon, gallery controls and fallback        |
 | [graphics.js](graphics.js) | WebGL scenes, shaders, hinged laptop, procedural covers and 2D simulations |
 
-A single Three.js renderer switches from an orthographic camera for the portrait and laptop to a perspective camera in the server aisle. The portrait samples a generated photograph into a relief of coloured points. A vertex shader displaces those points using pointer distance and scroll progress. The depth is an artistic approximation.
+A single Three.js renderer switches from an orthographic camera for the portrait and laptop to a perspective camera in the server aisle. The portrait samples a generated photograph into a relief of coloured points. The vertex shader samples the path between the current and trailing pointer positions. The points shear along that path, then return to their original positions as the trail catches up. A press sends the same expanding wave across the points and the grid. The depth is an artistic approximation.
 
-The laptop hinges around its rear edge. At the handoff, its screen and the first gallery mesh share a texture and projected size. Each gallery panel bends as it leaves the centre. Instanced geometry batches the repeating rack hardware and light strips, and the renderer limits pixel density on high-resolution screens.
+The laptop pivots around its rear axle. Opening and zooming use separate stretches of scroll with a short pause between them. The equivalent automatic sequence takes about 4.3 seconds from the introduction. The camera framing follows the centre of the display until its four corners match the first project. Both meshes use the same texture. Each gallery panel bends as it leaves the centre. Instanced geometry batches the repeating rack hardware and light strips, and the renderer limits pixel density on high-resolution screens.
 
 ![The closing scene in a rain-lit alley](alley.jpg)
 

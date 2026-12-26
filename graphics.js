@@ -269,42 +269,95 @@ function createGraphics(view, photo, posters) {
   const uni = {
     time: { value: 0 },
     amount: { value: 0 },
+    arrival: { value: 0 },
     size: { value: 1 },
-    cursor: { value: new T.Vector2(-3, -3) },
+    cursor: { value: new T.Vector2() },
+    wake: { value: new T.Vector2() },
+    origin: { value: new T.Vector2() },
+    age: { value: 2 },
     focus: { value: 0 },
+    press: { value: 0 },
     vanish: { value: 1 },
     mode: { value: 0 },
-    turn: { value: 0 },
+    turn: { value: new T.Vector2() },
+    gridScale: { value: 1 }
   };
+  // Screen-space distance to a moving segment. Sample the same pressure wave on
+  // the grid and on the points, so both surfaces respond to a single gesture.
+  const field = `
+    uniform vec2 cursor, wake, origin;
+    uniform float focus, press, age, time, amount, mode;
+    float bell(float x) { return exp(-x*x); }
+    float ripple(vec2 xy) {
+      float d = length(xy-origin);
+      return bell((d-age*.63)*24.) * (1.-smoothstep(.24,1.34,age));
+    }
+    vec2 closest(vec2 xy){
+      vec2 v = cursor - wake;
+      return wake + v*clamp(dot(xy-wake,v)/(.00001+dot(v,v)),0.,1.);
+    }
+  `;
   const cloud = new T.Points(
     geo,
     new T.ShaderMaterial({
       uniforms: uni,
       transparent: true,
       depthWrite: false,
-      vertexShader: `
- attribute vec3 tint;varying vec3 col;
- uniform float amount,time,size,focus,mode,turn;uniform vec2 cursor;
- void main(){
- vec3 p=position;
- float q=tint.z;
- float scatter=smoothstep(0.,1.,amount*(.62+q*.94));
- float band=exp(-pow(abs(fract(time*.125)*1.5-.75-p.y)*38.,2.));
- float l=length(cursor-p.xy);
- float pulse=exp(-l*l*55.)*focus;
- vec2 ray=p.xy-cursor;
- p.xy+=pulse*(vec2(-ray.y,ray.x)*1.65+ray*(.36+q*.9));
- p.x+=turn*(p.z-.084)*.19+.003*cos(time*1.2+p.y*8.);
- p.z+=pulse*q*.24;
- p.xy+=scatter*vec2((q-.5)*2.2+sin(83.*q+p.y*10.+time)*.16,(fract(120.*q)-.5)*1.2);
- p.x+=mode*.005*sin(120.*p.y+time);
- float L=pow(tint.x,.8);
- col=vec3(L*.87,L*1.03,.8*L+.34*tint.y)+vec3(0.,.53,.69)*(pulse+max(0.,tint.y-tint.x)*.85+band*.29+scatter*.58);
- col=mix(col,vec3(.1,.9,1.)*(ceil(tint.x*5.)*.24+band),mode);
- col*=1.-smoothstep(.22,.51,-p.y)*.78;
- gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
- gl_PointSize=max(1.,size*(1.05+q*.09-mode*.39+pulse*.7));}`,
-      fragmentShader: `uniform float vanish; varying vec3 col;void main(){vec2 a=abs(gl_PointCoord-.5);float line=smoothstep(.37,.51,max(a.x,a.y));gl_FragColor=vec4(col*(1.-line*.29),vanish);}`,
+      vertexShader: field + `
+        attribute vec3 tint;
+        varying vec3 col;
+        uniform float size, arrival;
+        uniform vec2 turn;
+        void main(){
+          vec3 p = position;
+          float q = tint.z;
+          float column = fract(sin(floor((p.x+.5)*104.)*32.471)*146.271);
+          float forming = 1.-smoothstep(.21*column,.72+.27*column,arrival);
+          float scatter = smoothstep(0.,1.,amount*(.62+q*.94));
+          float band = bell((fract(time*.125)*1.5-.75-p.y)*38.);
+          p.xy += turn * (p.z-.076) * vec2(.39,.28);
+          p.x += .0025*cos(time*1.2+p.y*8.);
+          vec2 ray = p.xy-cursor;
+          float r = length(ray);
+          float wave = ripple(p.xy);
+          vec2 motion = cursor-wake;
+          float speed = smoothstep(.002,.19,length(motion));
+          float influence = bell(r*7.6)*focus;
+          float ring = bell((r-.072)*36.)*focus;
+          float drag = bell(length(p.xy-closest(p.xy))*12.)*speed*focus;
+          float edge = max(ring,drag);
+          float fiber = smoothstep(.2,.96,q);
+          vec2 tangent = vec2(-ray.y,ray.x);
+          // Shear the cheek into fine filaments, lifting a smaller set of
+          // brighter points into the wake before they return to their samples.
+          p.xy += influence*(tangent*(.47+.78*fiber+press) + ray*(.19+.48*fiber-press*.95));
+          p.xy += motion*drag*(.12+.64*fiber) + .018*wave*(p.xy-origin)/(.018+length(p.xy-origin));
+          p.xy += edge*fiber*.008*vec2(sin(134.*position.y+time*4.), cos(93.*position.x+time*3.));
+          p.z += (edge+wave)*fiber*.17;
+          p.xy += scatter*vec2((q-.5)*2.2+sin(83.*q+p.y*10.+time)*.16,(fract(120.*q)-.5)*1.2);
+          p.y += forming*(.18+.65*column+q*.14);
+          p.x += forming*(q-.5)*.13 + mode*.005*sin(120.*p.y+time);
+          float L = pow(tint.x,.8);
+          vec3 ice = vec3(.04,.62,1.);
+          col = vec3(L*.87,L*1.03,.8*L+.34*tint.y);
+          col *= .955 + .045*cos(3.14159*floor((position.x+.5)*289.));
+          col += vec3(0.,.53,.69)*(max(0.,tint.y-tint.x)*.85+band*.29+scatter*.58);
+          col = mix(col,vec3(.1,.9,1.)*(ceil(tint.x*5.)*.24+band),mode);
+          vec3 spark = q>.87 ? vec3(1.,.61,.28) : mix(ice,vec3(.64,1.,1.),fiber);
+          col += spark*(edge*(.23+fiber*.82)+wave*(.36+.6*fiber)+forming*.3);
+          col += ice*influence*.13;
+          col *= 1.-smoothstep(.22,.51,-position.y)*.78;
+          gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
+          gl_PointSize = max(1.,size*(1.045+q*.07-mode*.38+(edge+wave)*fiber*.85));
+        }`,
+      fragmentShader: `
+        uniform float vanish;
+        varying vec3 col;
+        void main(){
+          vec2 a = abs(gl_PointCoord-.5);
+          float line = smoothstep(.37,.51,max(a.x,a.y));
+          gl_FragColor = vec4(col*(1.-line*.34),vanish);
+        }`,
     }),
   );
   cloud.frustumCulled = false;
@@ -322,16 +375,24 @@ function createGraphics(view, photo, posters) {
       uniforms: uni,
       transparent: true,
       depthWrite: false,
-      vertexShader: `
- uniform vec2 cursor;uniform float focus,time,amount,mode;varying float lum;
- void main(){vec3 p=position;vec2 d=p.xy-cursor;
- float r=length(p.xy);
- p.xy*=1.-.63*exp(-r*r*5.);
- p.xy+=d*exp(-dot(d,d)*7.)*focus*.5;
- p.x+=sin(p.y*8.+time*.55)*.012;
- p.xy*=1.+amount*amount*1.8;
- lum=(.27+mode*.37+.35*focus*exp(-dot(d,d)*5.))*(1.-smoothstep(.25,1.1,r));
- gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+      vertexShader: field + `
+        uniform float gridScale;
+        varying float lum;
+        void main(){
+          vec3 p=position;
+          float r=length(p.xy);
+          p.xy*=1.-.63*exp(-r*r*5.);
+          vec2 xy = p.xy*gridScale;
+          vec2 d = xy-closest(xy);
+          float wave = ripple(xy);
+          float lens = exp(-dot(d,d)*14.)*focus;
+          p.xy += (d*(.55-press*.89)+vec2(-d.y,d.x)*.22)*lens/gridScale;
+          p.xy += .027*wave*(xy-origin)/(.015+length(xy-origin));
+          p.x+=sin(p.y*8.+time*.55)*.012;
+          p.xy*=1.+amount*amount*1.8;
+          lum=(.27+mode*.37+.45*lens+.54*wave)*(1.-smoothstep(.25,1.1,r));
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
       fragmentShader: `uniform float vanish; varying float lum;void main(){gl_FragColor=vec4(.44,.77,.91,lum*vanish);}`,
     }),
   );
@@ -420,6 +481,10 @@ function createGraphics(view, photo, posters) {
     }
   });
   mesh(deck, new T.PlaneGeometry(3.55, 1.27), mapped(keys), 0, 0.45, 0.018);
+  // A continuous axle joins the lid to the rear lip of the deck.
+  const axle = new T.CylinderGeometry(0.053, 0.053, 3.48, 24);
+  axle.rotateZ(PI / 2);
+  mesh(desk, axle, coal, 0, 0.036, -1.243);
   const hinge = group(desk);
   hinge.position.set(0, 0.074, -1.26);
   plate(hinge, 4, 2.55, 0.062, 0.137, aluminum, 0, 1.275, 0);
@@ -455,7 +520,8 @@ function createGraphics(view, photo, posters) {
     -0.041,
   ).rotation.y = PI;
   const screen = mapped(posters[0]);
-  mesh(hinge, new T.PlaneGeometry(3.84, 2.4), screen, 0, 1.285, 0.051);
+  const display = mesh(hinge, new T.PlaneGeometry(3.84, 2.4), screen, 0, 1.285, 0.051);
+  const center = new T.Vector3();
   mesh(hinge, new T.CircleGeometry(0.013, 14), flat(0x354357), 0, 2.515, 0.05);
   const shadow = surface(256, 128),
     pen = shadow.getContext("2d");
@@ -468,8 +534,8 @@ function createGraphics(view, photo, posters) {
   const sm = mapped(shadow);
   sm.transparent = true;
   const blob = mesh(scene, new T.PlaneGeometry(1, 1), sm, 0, 0, -500);
-  const cards = posters.map((p) => {
-    const m = mapped(p);
+  const cards = posters.map((p, i) => {
+    const m = i === 0 ? screen.clone() : mapped(p);
     m.side = T.DoubleSide;
     const o = mesh(pages, new T.PlaneGeometry(1, 1, 48, 34), m);
     o.frustumCulled = false;
@@ -613,7 +679,10 @@ function createGraphics(view, photo, posters) {
       renderer.render(world, eye);
     };
   }
-  function render({ p, px, py, power, scan, time, arrival, reduce, hover }) {
+  function render({
+    p, px, py, power, scan, time, arrival, reduce, hover,
+    wakeX = px, wakeY = py, press = 0, pulseX = 0, pulseY = 0, age = 2,
+  }) {
     const t = reduce ? 0 : time,
       mx = reduce ? 0 : px,
       my = reduce ? 0 : py;
@@ -621,7 +690,7 @@ function createGraphics(view, photo, posters) {
       fade = smooth(0.19, 0.81, p);
     view.style.maskImage =
       small && p > 2.55 && p < 4.86
-        ? "linear-gradient(transparent 28%, black 34%, black 68%,transparent 78%)"
+        ? "linear-gradient(transparent 24%, black 29%, black 71%, transparent 76%)"
         : "none";
     view.style.opacity = 1;
     view.style.clipPath = "none";
@@ -652,47 +721,55 @@ function createGraphics(view, photo, posters) {
       uni.time.value = t;
       uni.size.value = (s * dpr) / 578;
       uni.focus.value = reduce ? 0 : power;
-      uni.turn.value = mx;
+      uni.turn.value.set(mx, my);
+      uni.wake.value.set((wakeX * w * 0.5) / s, (wakeY * h * 0.5 - oy) / s);
+      uni.origin.value.set((pulseX * w * 0.5) / s, (pulseY * h * 0.5 - oy) / s);
+      uni.age.value = reduce ? 2 : age;
+      uni.press.value = reduce ? 0 : press;
+      uni.gridScale.value = wires.scale.x;
       uni.cursor.value.set((mx * w * 0.5) / s, (my * h * 0.5 - oy) / s);
-      uni.amount.value = reduce ? 0 : 1 - arrival + smooth(0.01, 0.74, p);
+      uni.amount.value = reduce ? 0 : smooth(0.01, 0.74, p);
+      uni.arrival.value = reduce ? 1 : arrival;
       uni.mode.value = scan;
       uni.vanish.value = 1 - smooth(0.16, 0.68, p);
     }
     if (desk.visible) {
-      const a = reduce ? 1 : smooth(1.02, 2.14, p),
-        fly = reduce ? 1 : smooth(0.37, 1.01, p),
-        f = smooth(2.08, 2.55, p);
-      const s = small
-        ? min(w * (0.183 + 0.032 * a), h * 0.16)
-        : min(workW * 0.282, h * mix(0.206, 0.163, a));
-      const scale = mix(s, workW / 3.84, f);
+      const { open, zoom } = laptopPose(p, reduce);
+      const fly = reduce ? 1 : smooth(0.37, 1.01, p);
+      const framing = small
+        ? min(w * mix(0.181, 0.176, open), h * 0.16)
+        : min(workW * mix(0.272, 0.198, open), h * mix(0.204, 0.158, open));
+      const scale = mix(framing, (workW * (1 + hover * 0.041)) / 3.84, zoom);
       desk.scale.setScalar(scale);
-      const tilt = mix(0.77, 0.29, a) * (1 - f);
-      const angle = mix(PI * 0.5, -0.14, a) * (1 - f);
-      desk.rotation.set(
-        tilt,
-        (-0.47 + mx * 0.061) * (1 - a) + 0.11 * sin(a * PI),
-        -0.21 * (1 - a) - 0.26 * (1 - fly) + my * 0.025 * (1 - f),
-      );
-      hinge.rotation.x = angle;
-      const center = 0.074 + 1.285 * cos(angle) - 0.051 * sin(angle);
+
+      // The lid stays fully open during the push in. Bring the camera
+      // square to the display, then follow its actual centre to the origin.
+      const square = smooth(0, 0.86, zoom);
+      const tilt = mix(mix(0.77, 0.295, open), 0.14, square);
+      const yaw = mix(-0.47, -0.06, open) + mx * 0.061;
+      const roll = -0.21 * (1 - open) - 0.26 * (1 - fly) + my * 0.025;
+      desk.rotation.set(tilt, yaw * (1 - square), roll * (1 - square));
+      hinge.rotation.x = mix(PI * 0.5, -0.14, open);
+      center.copy(display.position).applyEuler(hinge.rotation)
+        .add(hinge.position).applyEuler(desk.rotation).multiplyScalar(scale);
+      const frameY = -scale * mix(0.13, 1.17, open) + tFloat(t, reduce) * 4;
       desk.position.set(
-        0,
-        -h * (1 - fly) -
-          mix(0.15, center, a) * scale * cos(tilt) +
-          scale * 0.5 * sin(tilt) * a +
-          tFloat(t, reduce) * 6 * (1 - f),
+        -center.x * square,
+        -h * (1 - fly) + mix(frameY, -center.y, square),
         0,
       );
-      screen.color.setScalar(smooth(1.47, 1.93, p));
-      if (reduce) screen.color.setScalar(1);
+      screen.color.setScalar(reduce ? 1 : smooth(1.36, 1.86, p));
       blob.scale.set(6 * scale, 1.45 * scale, 1);
       blob.position.y = desk.position.y - scale * (1.55 * sin(tilt) + 0.25);
-      sm.opacity = (1 - f) * fly * 0.68;
-      view.style.opacity = 1;
-      if (f > 0) {
-        view.style.clipPath =
-          "inset(0 0 " + Math.max(0, h * 0.5 - workW / 3.2) * f + "px 0)";
+      sm.opacity = (1 - zoom) * fly * 0.68;
+
+      // Pull the crop in around the actual plane as it approaches the viewer.
+      // At the splice all four corners coincide with the first project.
+      if (zoom > 0.32) {
+        const margin = 1 - smooth(0.32, 0.99, zoom);
+        const x = max(0, w / 2 - scale * (1.92 + margin * 0.78));
+        const y = max(0, h / 2 - scale * (1.2 + margin * 1.8));
+        view.style.clipPath = "inset(" + y + "px " + x + "px)";
       }
     }
     if (pages.visible) {
