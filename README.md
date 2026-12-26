@@ -10,7 +10,7 @@
 
 ## From portrait to project
 
-This is a portfolio for a fictional systems engineer in Belgrade. Follow the lid as it opens and the display fills the frame. Choose **Relay**, inject a latency spike and watch the traces react. Continue past the server racks to the rain-lit street.
+This is a portfolio for a fictional systems engineer in Belgrade. Follow the lid as it opens and the display fills the frame. Choose **Relay**, inject a latency spike and watch the traces react. Scroll past the gallery to see the projects turn into three coloured paths.
 
 ## The sequence
 
@@ -34,6 +34,14 @@ This is a portfolio for a fictional systems engineer in Belgrade. Follow the lid
 ![Blue contour artwork for Relay](relay.jpg)
 
 All data is generated for the demo. The controls do not access your network, microphone or location. Kai’s employers, projects and email address are fictional. The address uses the reserved .example domain and cannot receive mail.
+
+## How the three paths move
+
+[![A blue, orange and mint braid opens into three tilted orbits, then a tunnel](docs/signal-paths.svg)](https://djordje3002.github.io/KaiVoss/#orbit)
+
+Choose **Next orbit** and follow one colour. Each strand starts in a shared loop, turns around its own axis and finally winds into the tunnel. Move the pointer to tilt the paths, then reverse the scroll to bring them back together.
+
+The diagram samples the curves from [the vertex shader](graphics.js). The live scene draws them as particles and adds moving highlights. The same points move through all three shapes.
 
 ## Controls and accessibility
 
