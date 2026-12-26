@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Kai Voss — Systems Engineer · Interactive Portfolio</title>
+    <meta
+      name="description"
+      content="Step inside the fictional portfolio of Kai Voss. Open a 3D laptop, explore three systems projects and fly through a data centre."
+    />
+    <meta name="theme-color" content="#050709" />
+    <link rel="icon" href="mark.svg" />
+    <link rel="preload" as="image" href="kai.jpg" />
+    <link
+      rel="preload"
+      href="manrope.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="three.min.js"></script>
+    <script defer src="graphics.js"></script>
+    <script defer src="main.js"></script>
+  </head>
+  <body>
+    <div id="stage">
+      <div id="night"></div>
+      <div id="fallback">
+        <img src="kai.jpg" alt="" />
+        <div class="device"><div></div></div>
+      </div>
+      <canvas id="view" aria-hidden="true"></canvas
+      ><canvas id="trace" aria-hidden="true"></canvas>
+      <div id="grain"></div>
+    </div>
+    <header>
+      <a class="identity" href="#home" aria-label="Kai Voss home"
+        ><img src="mark.svg" alt="" />Kai Voss</a
+      >
+      <span class="clock mono"><b></b>Belgrade <time></time></span>
+      <div class="links">
+        <a href="#contact">Get in touch <span>↗</span></a
+        ><button class="menu" aria-expanded="false" aria-controls="nav">
+          Menu<i></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section id="home" aria-label="Introduction">
+        <div class="scene intro">
+          <div class="lead">
+            <div class="mono index"><b></b>Portfolio / 2026</div>
+            <h1>Kai<br />Voss<span>.</span></h1>
+          </div>
+          <div class="role">
+            <div class="mono index">
+              <span class="plus">+</span> Systems Engineer
+            </div>
+            <p>I build tools that make complex networks easier to see.</p>
+            <a class="inline" href="#work">Selected work <span>↘</span></a>
+          </div>
+          <div class="hero-bottom mono">
+            <a class="down" href="#laptop"><i>↓</i>Scroll to open</a>
+            <button
+              class="scan"
+              aria-pressed="false"
+              aria-label="Toggle portrait scan"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M0 12h24" /></svg
+              ><span>Scan portrait</span>
+            </button>
+            <div class="counter">01 <em></em> 04</div>
+          </div>
+        </div>
+      </section>
+      <section id="laptop" aria-label="Laptop opening">
+        <div class="scene boot mono">
+          <div>KV<span>/</span>OS</div>
+          <span class="angle"></span>
+          <div>Scroll to unfold ↓</div>
+        </div>
+      </section>
+      <section id="work" aria-label="Selected work">
+        <div class="scene projects">
+          <div class="catalogue">
+            <div class="mono index">02 / 04</div>
+            <h2>Selected <br />work<span>.</span></h2>
+            <div id="project-list"></div>
+          </div>
+          <button id="expand" aria-label="Open featured project">
+            <span>View project ↗</span>
+          </button>
+          <div class="pager">
+            <div class="mono" id="position">01 / 03</div>
+            <button aria-label="Previous project">↑</button
+            ><button aria-label="Next project">↓</button>
+          </div>
+        </div>
+      </section>
+      <section id="about" aria-label="About Kai">
+        <div class="scene profile">
+          <div class="about-copy">
+            <div class="index mono"><b></b>03 / 04 &nbsp; About me</div>
+            <h2>Inside the<br />machine<span>.</span></h2>
+            <p>
+              I’m Kai, a systems engineer in Belgrade. I started with a
+              secondhand router and a question. Where does a packet go when it
+              gets lost?
+            </p>
+            <button class="inline bio">More about me <span>↗</span></button>
+          </div>
+          <div class="about-copy second">
+            <div class="index mono"><b></b>Field notes / 02</div>
+            <h2>Signals in<br />the noise<span>.</span></h2>
+            <p>
+              Now I work with operations teams. I turn traces, audio streams and
+              satellite data into interfaces they can read at a glance.
+            </p>
+            <div class="mono">
+              Go &nbsp; • &nbsp; Rust &nbsp; • &nbsp; TypeScript &nbsp; • &nbsp;
+              WebGL
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="contact" aria-label="Contact">
+        <div class="scene finale">
+          <div class="contact-copy">
+            <div class="mono index"><b></b>04 / 04 &nbsp; Contact</div>
+            <h2>Let’s talk<span>.</span></h2>
+            <p>Have a system in mind?</p>
+            <button id="copy">
+              kai@voss.example
+              <svg viewBox="0 0 24 24">
+                <rect x="8" y="8" width="13" height="13" rx="2" />
+                <path d="M15 5V3H3v12h2" />
+              </svg>
+            </button>
+            <output aria-live="polite"></output>
+          </div>
+          <footer class="mono">
+            <span>© 2026 Kai Voss</span
+            ><a
+              href="https://github.com/Djordje3002/KaiVoss"
+              target="_blank"
+              rel="noopener"
+              >Source on GitHub ↗</a
+            ><span>Fictional portfolio</span><a href="#home">Back to top ↑</a>
+          </footer>
+        </div>
+      </section>
+    </main>
+    <div class="progress"></div>
+    <dialog id="nav">
+      <div class="bar">
+        <span class="mono">Navigation / KV</span
+        ><button class="close">Close ×</button>
+      </div>
+      <nav>
+        <a href="#home">Index</a><a href="#work">Work</a
+        ><a href="#about">About</a><a href="#contact">Contact</a>
+      </nav>
+      <div class="bottom mono">
+        <button class="motion">Reduce motion</button
+        ><a href="#laptop">Replay laptop ↗</a>
+      </div>
+    </dialog>
+    <dialog id="case">
+      <div class="bar">
+        <span class="mono">Selected work</span
+        ><button class="close">Close ×</button>
+      </div>
+      <div class="room">
+        <div class="panel wing"></div>
+        <div class="panel main-panel"></div>
+        <div class="panel wing"></div>
+      </div>
+      <div class="case-copy">
+        <div>
+          <div class="index mono"></div>
+          <h2></h2>
+        </div>
+        <p></p>
+        <div class="controls">
+          <button class="toggle"></button
+          ><button class="next-case">Next project →</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="bio">
+      <div class="bar">
+        <span class="mono">Profile / KV</span
+        ><button class="close">Close ×</button>
+      </div>
+      <div class="bio-flex">
+        <img src="kai.jpg" alt="Portrait of fictional engineer Kai Voss" />
+        <div>
+          <div class="mono index"><b></b>Belgrade, Serbia</div>
+          <h2>Kai Voss.</h2>
+          <p>
+            My first network connected three neighbours across a courtyard.
+            Keeping it alive taught me more about observability than any
+            dashboard ever could.
+          </p>
+          <p>
+            These days I split my time between writing services and building
+            visual tools for the people on call. Off shift, I record late-night
+            tram rides with a pocket microphone.
+          </p>
+          <dl>
+            <dt>2024 – Now</dt>
+            <dd>Systems engineer · Vektor Labs</dd>
+            <dt>2021 – 24</dt>
+            <dd>Infrastructure developer · Radian</dd>
+            <dt>2019 – 21</dt>
+            <dd>Network technician · Southlink</dd>
+          </dl>
+          <a class="inline" href="#work">Explore the projects ↗</a>
+        </div>
+      </div>
+    </dialog>
+    <noscript
+      ><p>Enable JavaScript to open this interactive 3D portfolio.</p></noscript
+    >
+  </body>
+</html>
