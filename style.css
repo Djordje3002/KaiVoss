@@ -186,7 +186,7 @@ header > * {
 }
 .identity img {
   width: 2em;
-  filter: brightness(0) invert(1);
+  height: auto;
 }
 .paper .identity img {
   filter: brightness(0);

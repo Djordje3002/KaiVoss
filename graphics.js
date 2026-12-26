@@ -129,7 +129,7 @@ function monitor(c, i, t, alt) {
     837,
     35,
   );
-  label(c, "KV  /  LAB", 1190, 837, 27);
+  label(c, "NV  /  LAB", 1190, 837, 27);
 }
 function cover(i, image) {
   const el = surface(1440, 900),
@@ -183,7 +183,7 @@ function cover(i, image) {
   c.letterSpacing = "0px";
   label(c, "(0" + (i + 1) + ")     " + projects[i].year, 1200, 81, 25);
   label(c, projects[i].tag.toUpperCase(), 72, 789, 27);
-  label(c, "KV  /  SYSTEMS", 72, 831, 23);
+  label(c, "NV  /  SYSTEMS", 72, 831, 23);
   return el;
 }
 function createGraphics(view, photo, posters) {

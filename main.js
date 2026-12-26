@@ -258,11 +258,12 @@ function clock() {
 clock();
 setInterval(clock, 1000);
 $("#copy").onclick = async () => {
+  const address = $("#copy").textContent.trim();
   try {
-    await navigator.clipboard.writeText("kai@voss.example");
+    await navigator.clipboard.writeText(address);
     el.output.value = "Copied · Fictional address";
   } catch {
-    el.output.value = "Demo address · kai@voss.example";
+    el.output.value = `Demo address · ${address}`;
   }
 };
 const lists = projects.map((project, i) => {
