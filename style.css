@@ -1090,3 +1090,26 @@ header::before {
     font-size: 3.65vw;
   }
 }
+
+/* Signal paths */
+#orbit {height:var(--orbit,225vh)}
+.orbits {display:flex;justify-content:space-between;align-items:end;
+  padding:0 var(--pad) 7vh; color:#f6f9ff}
+.orbit-info {max-width: 24vw}
+.orbit-title {font-size:min(6vw,10vh);line-height:1;letter-spacing:-.065em;margin:.18em 0;}
+.orbit-note {font-size:.95em;color:#c4cbd3;text-wrap:balance;}
+.orbit-nav {display:grid;gap:1em;text-align:right;}
+.orbit-next {color:var(--accent);margin:0}
+nav a {font-size:min(9vw,11vh)}
+.no3d .orbits::before {
+  content:"";position:absolute;top:50%;left:50%; translate:-50% -50%;
+  width:55vmin;aspect-ratio:1;border:3px solid var(--accent);
+  border-radius:50%;box-shadow:0 0 0 1vmin #ff684577,0 0 0 2vmin #8cffff44,0 0 8vmin #51e4fa77;
+}
+@media(max-aspect-ratio:11/10){
+ .orbit-info {max-width:55vw}
+ .orbit-title {font-size:clamp(34px,10vw,65px)}
+ .orbit-note,.orbit-next {font-size:.86em}
+ .orbits {padding-bottom:8vh}
+ nav a {font-size:min(16vw,9vh)}
+}

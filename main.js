@@ -13,6 +13,8 @@ function smooth(a, b, v) {
   return k * k * (3 - 2 * k);
 }
 // The laptop gets a longer track. Keep the other chapters at their original beats.
+const orbitLength = 2.25;
+const finaleBeat = 7.65 + orbitLength;
 const laptopLength = 2.52;
 const extra = laptopLength - 1.6;
 const storyAt = (y) => y - extra * range(0.95, 0.95 + laptopLength, y);
@@ -52,7 +54,7 @@ const el = Object.fromEntries(
     "#case",
     ".toggle",
     "output",
-  ].map((s) => [s.slice(1), $(s)]),
+  ].map((s) => [s === "output" ? s : s.slice(1), $(s)]),
 );
 const [first, second] = all(".about-copy"),
   img = $("#fallback img"),
@@ -88,6 +90,7 @@ function resize() {
   H = innerHeight;
   phone = W / H <= 1.1;
   root.style.setProperty("--unit", H + "px");
+  root.style.setProperty("--orbit", orbitLength * H + "px");
   root.style.setProperty("--laptop", laptopLength * H + "px");
   graphics?.resize(W, H, phone);
   trail.width = W;
@@ -138,7 +141,7 @@ function jump(dest, replay = false) {
 function readScroll() {
   const value = storyAt(scrollY / H);
   if (Math.abs(value - 2.55) < 0.75 / H) return 2.55;
-  return Math.abs(value - 7.65) < 1 / H ? 7.65 : value;
+  return Math.abs(value - finaleBeat) < 1 / H ? finaleBeat : value;
 }
 function advance(now, dt) {
   if (ride) {
@@ -181,8 +184,9 @@ function navigate(name) {
     home: 0,
     laptop: 2.55,
     work: 2.55,
-    about: 5.37,
-    contact: 7.65,
+    orbit: 5.26,
+    about: 5.37 + orbitLength,
+    contact: finaleBeat,
   };
   if (name in positions) {
     jump(positions[name], name === "laptop");
@@ -407,7 +411,7 @@ let ink = false;
 function ribbon(t) {
   if (ink) ctx.clearRect(0, 0, W, H);
   ink = false;
-  if (reduce || paused || (p > 0.45 && p < 7.17)) {
+  if (reduce || paused || (p > 0.45 && p < 7.17 + orbitLength)) {
     path.length = 0;
     return;
   }
@@ -517,17 +521,49 @@ const prog = el.progress,
 let last = performance.now(),
   lastDraw = -1,
   lastSim = 0;
-function updateScene() {
+const orbit = $(".orbits");
+const orbitTitle = $(".orbit-title");
+const orbitNote = $(".orbit-note");
+const nextOrbit = $(".orbit-next");
+const movements = [
+  ["Relay", "Follow a packet around the loop."],
+  ["Phase", "Watch three waves fall out of step."],
+  ["Kepler", "Pass through the orbital planes."],
+];
+let movement = -1;
+nextOrbit.onclick = () => jump([6.03,6.65,7.62][movement]);
+function updateOrbit(beat) {
+  const u = range(4.86, 4.86 + orbitLength, beat);
+  const visible = u > 0 && u < 1;
+  scene(orbit, visible, u > .055 && u < .945);
+  if(!visible) return;
+  orbit.style.opacity = smooth(0,.105,u)*(1-smooth(.89,1,u));
+  const part = u < .335 ? 0 : u < .664 ? 1 : 2;
+  if(movement !== part) {
+    movement = part;
+    orbitTitle.textContent = movements[part][0];
+    orbitNote.textContent = movements[part][1];
+    nextOrbit.textContent = part === 2 ? "Continue ↓" : "Next orbit ↓";
+    $(".orbit-count").textContent = "0" + (part+1) + " / 03";
+    if(!reduce) orbitTitle.animate([{opacity:0,translate:"0 12px"},{opacity:1,translate:"0 0"}],
+        {duration:400,easing:"ease-out"});
+  }
+}
+function updateScene(beat) {
+  updateOrbit(beat);
+  // Pause the original scene timeline while the orbits are in view.
+  const p = beat - orbitLength * range(4.86,4.86+orbitLength,beat);
+  const inOrbit = beat >= 4.86 && beat < 4.86 + orbitLength;
   const fade = smooth(0.19, 0.79, p),
     end = smooth(7.08, 7.65, p),
-    paper = p > 0.48 && p < 4.97;
+    paper = p > 0.48 && p < 4.82 && !inOrbit;
   root.classList.toggle("paper", paper);
   root.classList.toggle("in-flight", p > 4.96 && p < 7.46);
   root.style.setProperty(
     "--accent",
     paper ? "#1348ef" : p > 7.33 ? "#ff6945" : "#51e4fa",
   );
-  const bg = Math.round(5 + fade * 228);
+  const bg = Math.round(5 + fade * 228 * (1 - smooth(4.72,4.92,beat)));
   stage.style.backgroundColor =
     p > 5.1
       ? "#030910"
@@ -538,10 +574,10 @@ function updateScene() {
         "," +
         (bg + 5 - 11 * fade) +
         ")";
-  prog.style.transform = "scaleX(" + clamp(p / 7.65) + ")";
+  prog.style.transform = "scaleX(" + clamp(beat / finaleBeat) + ")";
   scene(el.intro, p < 0.61, p < 0.33);
   scene(boot, p > 0.62 && p < 2.3, false);
-  scene(el.projects, p > 2.26 && p < 4.92, p > 2.46 && p < 4.79);
+  scene(el.projects, p > 2.26 && p < 4.86 && !inOrbit, p > 2.46 && p < 4.79);
   scene(el.profile, p > 4.94 && p < 7.34, p > 5.07 && p < 7.29);
   scene(el.finale, p > 7.21, p > 7.36);
   if (p < 0.62) {
@@ -559,7 +595,7 @@ function updateScene() {
     const n = Math.min(2, Math.max(0, Math.round(p - 2.55)));
     if (n !== active) projectIndex(n);
     el.projects.style.opacity =
-      smooth(2.26, 2.54, p) * (1 - smooth(4.65, 4.88, p));
+      smooth(2.26, 2.54, p) * (1 - smooth(4.65, 4.84, p));
   }
   if (p > 4.94 && p < 7.34) {
     const split = smooth(5.94, 6.36, p);
@@ -615,7 +651,7 @@ function tick(now) {
     Math.abs(mode - scan) < 0.001 &&
     Math.abs(hover - +(over && p >= 2.55 && !reduce)) < 0.001 &&
     now - lastTouch > 1800 &&
-    (reduce || (p >= 2.55 && p < 4.86) || p >= 7.65)
+    (reduce || (p >= 2.55 && p < 4.86) || p >= finaleBeat)
   ) return;
 
   p = advance(now, dt);
@@ -638,11 +674,11 @@ function tick(now) {
   hover = mix(hover, +(over && p >= 2.55 && !reduce), ease);
   mode = mix(mode, +scan, ease);
   power = mix(power, +tracking, ease);
-  if (lastDraw !== p || redraw || p > 7) updateScene();
+  if (lastDraw !== p || redraw || p > 7 + orbitLength) updateScene(p);
   const arrival = smooth(0, 1580, now - startTime);
   if (
     graphics &&
-    ((!reduce && (p < 2.55 || (p >= 4.86 && p < 7.65))) ||
+    ((!reduce && (p < 2.55 || (p >= 4.86 && p < finaleBeat))) ||
       redraw || lastDraw !== p ||
       Math.abs(mode - scan) > 0.001 ||
       Math.abs(hover - +(over && p >= 2.55 && !reduce)) > 0.001 ||

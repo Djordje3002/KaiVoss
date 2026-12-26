@@ -6,7 +6,7 @@
 
 [![Kai Voss interactive portrait](https://github.com/user-attachments/assets/80981108-e5eb-410c-9992-8bff3e4a9812)](https://djordje3002.github.io/KaiVoss/)
 
-[Explore the work](https://djordje3002.github.io/KaiVoss/#work) · [Fly through the server aisle](https://djordje3002.github.io/KaiVoss/#about)
+[Explore the work](https://djordje3002.github.io/KaiVoss/#work) · [Explore the orbits](https://djordje3002.github.io/KaiVoss/#orbit) · [Fly through the server aisle](https://djordje3002.github.io/KaiVoss/#about)
 
 ## From portrait to project
 
@@ -17,8 +17,9 @@ This is a portfolio for a fictional systems engineer in Belgrade. Follow the lid
 1. **Portrait.** Move across Kai’s face to draw out blue and amber strands. Press and hold to pull the points toward you, or tap to send a ripple through the portrait and grid. Select _Scan portrait_ for a cyan scan.
 2. **Laptop.** Scroll to lift the lid, pause on the open laptop, then move through its display into Relay. Scroll back to close it. Choose _Scroll to open_ or _Menu → Replay laptop_ to play the sequence automatically. Wheel, touch, or press Escape to take control.
 3. **Selected work.** The display becomes a curved gallery. Select a cover to enter a three-panel exhibition with an interactive simulation.
-4. **About.** The camera rolls down an aisle of server racks. Open the profile to read Kai’s backstory and career timeline.
-5. **Contact.** Move the pointer to draw a trail of light over a neon alley. Copy the fictional address or return to the opening.
+4. **Signal paths.** Each project has its own orbit. A braided loop separates into three tilted rings, then stretches into a tunnel. Scroll in either direction or select _Next orbit_. Move your pointer to tilt the tracks.
+5. **About.** The camera rolls down an aisle of server racks. Open the profile to read Kai’s backstory and career timeline.
+6. **Contact.** Move the pointer to draw a trail of light over a neon alley. Copy the fictional address or return to the opening.
 
 ![Relay latency simulation inside the exhibition](https://github.com/user-attachments/assets/b43a5554-0ba8-4f7b-86c2-2193c062f457)
 

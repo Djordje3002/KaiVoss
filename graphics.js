@@ -541,6 +541,86 @@ function createGraphics(view, photo, posters) {
     o.frustumCulled = false;
     return o;
   });
+  // One point cloud carries the three signals from a braided loop into
+  // independent orbits. The last turn stretches the tracks into a tunnel.
+  const orbitScene = new T.Scene();
+  const track = [];
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 32; j++) {
+      for (let k = 0; k < 640; k++) track.push(k / 640, j / 31, i);
+    }
+  }
+  const clock = {
+    stage: {value:0}, spin: {value:0}, density: {value:1},
+    tilt: {value: new T.Vector2()},
+    inkA: {value:new T.Vector3(.07,.65,1.)},
+    inkB: {value:new T.Vector3(1.,.28,.08)},
+    inkC: {value:new T.Vector3(.36,1.,.89)}
+  };
+  const paths = new T.Points(geometry(track), new T.ShaderMaterial({
+    uniforms:clock, transparent:true, depthWrite:false, depthTest:false,
+    blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float stage,spin,density;
+      uniform vec2 tilt;
+      uniform vec3 inkA,inkB,inkC;
+      varying vec3 emission;
+      mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+      void main(){
+        float lane=position.z, fiber=position.y, u=position.x;
+        float phase=lane*2.0943951;
+        float a=u*6.2831853;
+        float spread=smoothstep(.15,.54,stage);
+        float tunnel=smoothstep(.56,.88,stage);
+        float winding=a*3.+phase+spin*1.37+stage*10.+fiber*.88;
+        float thread=fiber-.5;
+        float radius=.81+.13*cos(winding)+thread*(.11+.11*sin(2.*a+spin));
+        vec3 loop=vec3(radius*cos(a),radius*sin(a),.25*sin(winding));
+        float ring=.77+.08*lane+.1*thread+.025*sin(4.*a+spin+fiber*3.);
+        vec3 orbit=vec3(ring*cos(a),ring*sin(a),thread*.05);
+        orbit.yz=rot(1.04+.32*sin(phase+spin))*orbit.yz;
+        orbit.xy=rot(phase+spin*.27)*orbit.xy;
+        vec3 p=mix(loop,orbit,spread);
+        p.xz=rot(.33*sin(spin*.5+stage*7.)+tilt.x*.39)*p.xz;
+        p.yz=rot(.2*cos(spin*.7)+tilt.y*.32)*p.yz;
+        p.xy=rot(stage*5.3+spin*.17)*p.xy;
+        float depth=(fiber+lane)*.333333;
+        float rad=.14+pow(depth,1.67)*1.12;
+        float helix=a+phase+depth*7.-spin*.36;
+        vec3 tunnelPoint=vec3(rad*cos(helix),rad*sin(helix),.2*depth);
+        tunnelPoint.xy+=vec2(sin(depth*4.+spin),cos(depth*4.+spin))*.09;
+        p=mix(p,tunnelPoint,tunnel);
+        p.xy*=3./(3.-p.z);
+        p.xy*=1.+smoothstep(.79,1.,stage)*5.6;
+        float d=fract(u-spin*.135-stage*1.6-phase/6.2831853+1.);
+        float comet=exp(-d*11.);
+        float bright=pow(max(0.,cos(a*2.+phase+spin*1.5+depth*2.)),24.);
+        vec3 ink=lane<.5?inkA:(lane<1.5?inkB:inkC);
+        float cut=1.-smoothstep(.865,1.,stage);
+        emission=(ink+vec3(.32*comet))*(.21+comet*.64+.28*bright)*(.74+p.z*.35);
+        emission*=mix(1.,.58+.34*sin(helix*3.+spin*2.+depth*8.),tunnel)*cut;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=max(1.,density*(2.1+comet*2.8+bright*1.1+tunnel*1.4));
+      }`,
+    fragmentShader:`
+      varying vec3 emission;
+      void main(){
+        vec2 c=gl_PointCoord-.5;
+        float light=1.-smoothstep(.005,.25,dot(c,c));
+        gl_FragColor=vec4(emission,light);
+      }`
+  }));
+  paths.frustumCulled=false;
+  orbitScene.add(paths);
+  function drawOrbit(v, t, x, y, reduced) {
+    clock.stage.value = reduced ? .49 : v;
+    clock.spin.value = t * .56;
+    clock.tilt.value.set(x,y);
+    clock.density.value = dpr * (small ? .72 : 1);
+    paths.scale.setScalar(min(h*.37, w*(small?.38:.265)) * (reduced ? 1 : mix(.45,1,smooth(0,.15,v))));
+    view.style.opacity=smooth(0,.13,v)*(1-smooth(.91,1,v));
+    renderer.render(orbitScene,camera);
+  }
   // Repeated rack geometry is batched into two draw calls. The vanishing point is the exit to the alley.
   let hall;
   function corridor() {
@@ -694,7 +774,12 @@ function createGraphics(view, photo, posters) {
         : "none";
     view.style.opacity = 1;
     view.style.clipPath = "none";
-    if (p >= 4.86) {
+    if (p >= 4.86 && p < 4.86 + orbitLength) {
+      drawOrbit(range(4.86,4.86 + orbitLength,p),t,mx,my,reduce);
+      return;
+    }
+    if (p >= 4.86 + orbitLength) {
+      p -= orbitLength;
       if (p >= 7.65) {
         view.style.opacity = 0;
         return;
