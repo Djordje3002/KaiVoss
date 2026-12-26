@@ -4,6 +4,8 @@
 
 An experimental portfolio for a fictional systems engineer in Belgrade. Scroll to assemble a portrait from light, open a laptop, and move through the projects on its screen. Continue through a server aisle to a rain-soaked street.
 
+![Kai Voss interactive portrait](https://github.com/user-attachments/assets/80981108-e5eb-410c-9992-8bff3e4a9812)
+
 ## The sequence
 
 1. **Portrait.** Move across the portrait to scatter individual points and bend the grid. Select _Scan portrait_ to switch to a cyan scan.
@@ -11,6 +13,8 @@ An experimental portfolio for a fictional systems engineer in Belgrade. Scroll t
 3. **Selected work.** The display becomes a curved gallery. Select a cover to enter a three-panel exhibition with an interactive simulation.
 4. **About.** The camera rolls down an aisle of server racks. Open the profile to read Kai’s backstory and career timeline.
 5. **Contact.** Move the pointer to draw a trail of light over a neon alley. Copy the fictional address or return to the opening.
+
+![Relay latency simulation inside the exhibition](https://github.com/user-attachments/assets/b43a5554-0ba8-4f7b-86c2-2193c062f457)
 
 ## Try the projects
 
