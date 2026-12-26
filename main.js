@@ -360,6 +360,17 @@ function tick(now) {
     );
   }
   if (paused || document.hidden) return;
+  // Skip DOM and GPU work when a static chapter has settled.
+  if (
+    lastDraw === p &&
+    p === scrollY / H &&
+    now - startTime > 1600 &&
+    Math.abs(mode - scan) < 0.001 &&
+    Math.abs(hover - over) < 0.001 &&
+    now - lastTouch > 1800 &&
+    (reduce || (p >= 2.55 && p < 4.86) || p >= 7.65)
+  )
+    return;
   const dt = Math.min(75, now - last);
   last = now;
   const a = 1 - Math.exp(-dt / 79),
@@ -374,6 +385,7 @@ function tick(now) {
     end = smooth(7.08, 7.65, p),
     paper = p > 0.48 && p < 4.97;
   root.classList.toggle("paper", paper);
+  root.classList.toggle("in-flight", p > 4.96 && p < 7.46);
   root.style.setProperty(
     "--accent",
     paper ? "#1348ef" : p > 7.33 ? "#ff6945" : "#51e4fa",

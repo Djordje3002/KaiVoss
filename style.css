@@ -181,7 +181,7 @@ header > * {
 .identity {
   font-size: 1.4em;
   font-weight: 800;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.05em;
   gap: 0.55em;
 }
 .identity img {
@@ -285,7 +285,7 @@ header > * {
 h2,
 nav a {
   font-weight: 600;
-  letter-spacing: -0.089em;
+  letter-spacing: -0.059em;
   line-height: 0.91;
 }
 .lead h1 {
@@ -858,7 +858,7 @@ dt {
   .catalogue h2 {
     font-size: clamp(28px, 9vw, 5.4vh);
     margin: 0.25em 0;
-    letter-spacing: -0.07em;
+    letter-spacing: -0.053em;
   }
   .catalogue h2 br {
     display: none;
@@ -1039,5 +1039,54 @@ dt {
   .role,
   .hero-bottom {
     animation: none;
+  }
+}
+
+header::before {
+  content: "";
+  position: absolute;
+  inset: -7vh calc(-1 * var(--pad)) -6vh;
+  z-index: -1;
+  opacity: 0;
+  background: linear-gradient(#02060cde, #02060ca6, transparent);
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.in-flight header::before {
+  opacity: 1;
+}
+.clock {
+  transition: opacity 0.3s;
+}
+.paper .clock {
+  opacity: 0;
+}
+@media (max-aspect-ratio: 11/10) {
+  .catalogue {
+    top: 13%;
+  }
+  .catalogue h2 {
+    font-size: min(8.5vw, 5vh);
+  }
+  #project-list button {
+    margin-top: 0.4em;
+  }
+  .pager {
+    bottom: 9%;
+  }
+  .projects #expand span {
+    position: absolute;
+    bottom: -3vh;
+    right: 0;
+    background: #0c1014;
+    color: white;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .boot {
+    padding-bottom: 2.5vh;
+  }
+  .catalogue h2 {
+    font-size: 3.65vw;
   }
 }

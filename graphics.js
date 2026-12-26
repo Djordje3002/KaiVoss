@@ -272,6 +272,7 @@ function createGraphics(view, photo, posters) {
     size: { value: 1 },
     cursor: { value: new T.Vector2(-3, -3) },
     focus: { value: 0 },
+    vanish: { value: 1 },
     mode: { value: 0 },
     turn: { value: 0 },
   };
@@ -303,7 +304,7 @@ function createGraphics(view, photo, posters) {
  col*=1.-smoothstep(.22,.51,-p.y)*.78;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  gl_PointSize=max(1.,size*(1.05+q*.09-mode*.39+pulse*.7));}`,
-      fragmentShader: `varying vec3 col;void main(){vec2 a=abs(gl_PointCoord-.5);float line=smoothstep(.37,.51,max(a.x,a.y));gl_FragColor=vec4(col*(1.-line*.29),1.);}`,
+      fragmentShader: `uniform float vanish; varying vec3 col;void main(){vec2 a=abs(gl_PointCoord-.5);float line=smoothstep(.37,.51,max(a.x,a.y));gl_FragColor=vec4(col*(1.-line*.29),vanish);}`,
     }),
   );
   cloud.frustumCulled = false;
@@ -331,7 +332,7 @@ function createGraphics(view, photo, posters) {
  p.xy*=1.+amount*amount*1.8;
  lum=(.27+mode*.37+.35*focus*exp(-dot(d,d)*5.))*(1.-smoothstep(.25,1.1,r));
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-      fragmentShader: `varying float lum;void main(){gl_FragColor=vec4(.44,.77,.91,lum);}`,
+      fragmentShader: `uniform float vanish; varying float lum;void main(){gl_FragColor=vec4(.44,.77,.91,lum*vanish);}`,
     }),
   );
   wires.frustumCulled = false;
@@ -589,7 +590,8 @@ function createGraphics(view, photo, posters) {
         geometry(dust),
         new T.PointsMaterial({
           color: 0xc2eaff,
-          size: 0.014,
+          size: 1.2,
+          sizeAttenuation: false,
           opacity: 0.7,
           transparent: true,
         }),
@@ -617,6 +619,10 @@ function createGraphics(view, photo, posters) {
       my = reduce ? 0 : py;
     const workW = min(w * (small ? 0.86 : 0.54), h * (small ? 0.64 : 0.92)),
       fade = smooth(0.19, 0.81, p);
+    view.style.maskImage =
+      small && p > 2.55 && p < 4.86
+        ? "linear-gradient(transparent 28%, black 34%, black 68%,transparent 78%)"
+        : "none";
     view.style.opacity = 1;
     view.style.clipPath = "none";
     if (p >= 4.86) {
@@ -634,7 +640,7 @@ function createGraphics(view, photo, posters) {
       return;
     }
     face.visible = p < 0.78;
-    desk.visible = p > 0.26 && p < 2.55;
+    desk.visible = p > 0.37 && p < 2.55;
     blob.visible = desk.visible;
     pages.visible = p >= 2.55;
     if (face.visible) {
@@ -650,16 +656,18 @@ function createGraphics(view, photo, posters) {
       uni.cursor.value.set((mx * w * 0.5) / s, (my * h * 0.5 - oy) / s);
       uni.amount.value = reduce ? 0 : 1 - arrival + smooth(0.01, 0.74, p);
       uni.mode.value = scan;
-      view.style.opacity = 1 - smooth(0.21, 0.71, p);
+      uni.vanish.value = 1 - smooth(0.16, 0.68, p);
     }
     if (desk.visible) {
       const a = reduce ? 1 : smooth(1.02, 2.14, p),
         fly = reduce ? 1 : smooth(0.37, 1.01, p),
         f = smooth(2.08, 2.55, p);
-      const s = (workW * (1.21 - 0.24 * f + 0.072 * f)) / 4;
+      const s = small
+        ? min(w * (0.183 + 0.032 * a), h * 0.16)
+        : min(workW * 0.282, h * mix(0.206, 0.163, a));
       const scale = mix(s, workW / 3.84, f);
       desk.scale.setScalar(scale);
-      const tilt = mix(0.77, 0.245, a) * (1 - f);
+      const tilt = mix(0.77, 0.29, a) * (1 - f);
       const angle = mix(PI * 0.5, -0.14, a) * (1 - f);
       desk.rotation.set(
         tilt,
@@ -681,7 +689,7 @@ function createGraphics(view, photo, posters) {
       blob.scale.set(6 * scale, 1.45 * scale, 1);
       blob.position.y = desk.position.y - scale * (1.55 * sin(tilt) + 0.25);
       sm.opacity = (1 - f) * fly * 0.68;
-      view.style.opacity = fly;
+      view.style.opacity = 1;
       if (f > 0) {
         view.style.clipPath =
           "inset(0 0 " + Math.max(0, h * 0.5 - workW / 3.2) * f + "px 0)";
@@ -712,7 +720,7 @@ function createGraphics(view, photo, posters) {
         for (let k = 0; k < pos.count; k++) {
           let u = uv.getX(k) - 0.5,
             v = uv.getY(k) - 0.5;
-          const y = v - rel * (small ? 1.52 : 1.33);
+          const y = v - rel * (small ? 0.91 : 1.33);
           const skew = reduce ? 0 : sin(rel * PI) * 0.26;
           const side = small ? min(dist, 1) : 0;
           const x =
@@ -724,13 +732,13 @@ function createGraphics(view, photo, posters) {
             bh *
             (y * (1 - bend * 0.72 * 4 * u * u) +
               skew * u +
-              rel * (1 - start) * -0.55);
+              rel * (1 - start) * (small ? 0 : -0.55));
           pos.setXYZ(k, x, cy, 0);
         }
         pos.needsUpdate = true;
         card.material.color.setScalar(1 - min(dist, 1) * 0.54);
         card.material.transparent = small;
-        card.material.opacity = small ? 1 - smooth(0.51, 0.9, dist) : 1;
+        card.material.opacity = small ? 1 - smooth(0.29, 0.71, dist) : 1;
         card.rotation.z = reduce
           ? 0
           : -0.072 * sin(progress * PI) + exit * 0.27;
