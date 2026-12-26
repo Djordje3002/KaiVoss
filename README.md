@@ -1,10 +1,16 @@
-# Kai Voss
+<h1 align="center">Kai Voss</h1>
 
-**[Open the interactive portfolio ↗](https://djordje3002.github.io/KaiVoss/)** · [Explore the work](https://djordje3002.github.io/KaiVoss/#work) · [Fly through the server aisle](https://djordje3002.github.io/KaiVoss/#about)
+<p align="center">Scatter a portrait made of light, open a laptop with a scroll and step through its screen into three working demos.</p>
 
-An experimental portfolio for a fictional systems engineer in Belgrade. Scroll to assemble a portrait from light, open a laptop, and move through the projects on its screen. Continue through a server aisle to a rain-soaked street.
+<p align="center"><a href="https://djordje3002.github.io/KaiVoss/"><strong>Enter the portfolio ↗</strong></a> &nbsp; · &nbsp; Three.js · Shaders · Interactive storytelling</p>
 
-![Kai Voss interactive portrait](https://github.com/user-attachments/assets/80981108-e5eb-410c-9992-8bff3e4a9812)
+[![Kai Voss interactive portrait](https://github.com/user-attachments/assets/80981108-e5eb-410c-9992-8bff3e4a9812)](https://djordje3002.github.io/KaiVoss/)
+
+[Explore the work](https://djordje3002.github.io/KaiVoss/#work) · [Fly through the server aisle](https://djordje3002.github.io/KaiVoss/#about)
+
+## From portrait to project
+
+This is a portfolio for a fictional systems engineer in Belgrade. Follow the lid as it opens and the display fills the frame. Choose **Relay**, inject a latency spike and watch the traces react. Continue past the server racks to the rain-lit street.
 
 ## The sequence
 
@@ -69,3 +75,5 @@ Built for [Djordje3002](https://github.com/Djordje3002). The portrait, blue cont
 
 - [Three.js r188](https://threejs.org/) · [MIT licence](THREE-LICENSE.txt)
 - [Manrope](https://github.com/googlefonts/manrope) · [SIL Open Font License](Manrope-LICENSE.txt)
+
+[Enter the portfolio ↗](https://djordje3002.github.io/KaiVoss/) · [More interactive projects](https://github.com/Djordje3002#03--creative-development--3d)
