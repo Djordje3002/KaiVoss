@@ -405,7 +405,7 @@ function tick(now) {
   scene(el.intro, p < 0.61, p < 0.33);
   scene(boot, p > 0.62 && p < 2.4, false);
   scene(el.projects, p > 2.13 && p < 4.92, p > 2.32 && p < 4.79);
-  scene(el.profile, p > 5 && p < 7.34, p > 5.13 && p < 7.29);
+  scene(el.profile, p > 4.94 && p < 7.34, p > 5.07 && p < 7.29);
   scene(el.finale, p > 7.21, p > 7.36);
   if (p < 0.62) {
     el.intro.style.opacity = 1 - smooth(0, 0.45, p);
@@ -424,9 +424,9 @@ function tick(now) {
     el.projects.style.opacity =
       smooth(2.13, 2.52, p) * (1 - smooth(4.65, 4.88, p));
   }
-  if (p > 5 && p < 7.34) {
+  if (p > 4.94 && p < 7.34) {
     const split = smooth(5.94, 6.36, p);
-    el.profile.style.opacity = smooth(5, 5.3, p) * (1 - smooth(6.97, 7.34, p));
+    el.profile.style.opacity = smooth(4.94, 5.095, p) * (1 - smooth(6.97, 7.34, p));
     el.profile.style.background =
       "linear-gradient(" +
       (split < 0.5 ? 90 : 270) +
